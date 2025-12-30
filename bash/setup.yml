@@ -1,0 +1,315 @@
+---
+- name: Setup Dotfiles Environment
+  hosts: localhost
+  connection: local
+  become: true
+  vars:
+    user_home: "{{ ansible_env.HOME }}"
+    dotfiles_dir: "{{ user_home }}/.dotfiles"
+    
+  tasks:
+    # Detect OS and set package manager
+    - name: Set package manager for Debian/Ubuntu
+      set_fact:
+        pkg_mgr: apt
+        pkg_update: "apt update"
+        pkg_install: "apt install -y"
+        packages:
+          - git
+          - neovim
+          - tmux
+          - fzf
+          - stow
+          - xclip
+          - curl
+          - wget
+          - gcc
+          - g++
+          - make
+          - python3
+          - python3-pip
+          - default-jdk
+          - nodejs
+          - npm
+          - htop
+          - build-essential
+          - ripgrep
+          - fd-find
+      when: ansible_os_family == "Debian"
+
+    - name: Set package manager for RedHat/CentOS/Fedora
+      set_fact:
+        pkg_mgr: dnf
+        pkg_update: "dnf check-update || true"
+        pkg_install: "dnf install -y"
+        packages:
+          - git
+          - neovim
+          - tmux
+          - fzf
+          - stow
+          - xclip
+          - curl
+          - wget
+          - gcc
+          - gcc-c++
+          - make
+          - python3
+          - python3-pip
+          - java-latest-openjdk
+          - nodejs
+          - npm
+          - htop
+          - ripgrep
+          - fd-find
+      when: ansible_os_family == "RedHat"
+
+    - name: Set package manager for Arch Linux
+      set_fact:
+        pkg_mgr: pacman
+        pkg_update: "pacman -Sy"
+        pkg_install: "pacman -S --noconfirm"
+        packages:
+          - git
+          - neovim
+          - tmux
+          - fzf
+          - stow
+          - xclip
+          - curl
+          - wget
+          - gcc
+          - make
+          - python
+          - python-pip
+          - jdk-openjdk
+          - nodejs
+          - npm
+          - htop
+          - base-devel
+          - ripgrep
+          - fd
+      when: ansible_os_family == "Archlinux"
+
+    - name: Set package manager for macOS
+      set_fact:
+        pkg_mgr: brew
+        pkg_update: "brew update"
+        pkg_install: "brew install"
+        packages:
+          - git
+          - neovim
+          - tmux
+          - fzf
+          - stow
+          - curl
+          - wget
+          - gcc
+          - python3
+          - openjdk
+          - node
+          - htop
+          - ripgrep
+          - fd
+        become_for_packages: false
+      when: ansible_os_family == "Darwin"
+
+    # Install Homebrew on macOS if not present
+    - name: Check if Homebrew is installed (macOS)
+      stat:
+        path: /opt/homebrew/bin/brew
+      register: homebrew_check
+      when: ansible_os_family == "Darwin"
+
+    - name: Install Homebrew (macOS)
+      shell: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+      become: false
+      when: ansible_os_family == "Darwin" and not homebrew_check.stat.exists
+
+    # Update package manager
+    - name: Update package cache (Debian/Ubuntu)
+      apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Update package cache (RedHat/Fedora)
+      shell: "{{ pkg_update }}"
+      when: ansible_os_family == "RedHat"
+      ignore_errors: yes
+
+    - name: Update package cache (Arch)
+      shell: "{{ pkg_update }}"
+      when: ansible_os_family == "Archlinux"
+
+    - name: Update package cache (macOS)
+      shell: "{{ pkg_update }}"
+      become: false
+      when: ansible_os_family == "Darwin"
+
+    # Install packages based on OS
+    - name: Install packages (Debian/Ubuntu)
+      apt:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install packages (RedHat/Fedora)
+      dnf:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Install packages (Arch)
+      pacman:
+        name: "{{ packages }}"
+        state: present
+      when: ansible_os_family == "Archlinux"
+
+    - name: Install packages (macOS)
+      homebrew:
+        name: "{{ packages }}"
+        state: present
+      become: false
+      when: ansible_os_family == "Darwin"
+
+    # Clone dotfiles repository if not exists
+    - name: Check if dotfiles directory exists
+      stat:
+        path: "{{ dotfiles_dir }}"
+      register: dotfiles_check
+      become: false
+
+    - name: Clone dotfiles repository
+      git:
+        repo: "https://github.com/Ayush583-Aswal/dotfiles.git"
+        dest: "{{ dotfiles_dir }}"
+        version: main
+      become: false
+      when: not dotfiles_check.stat.exists
+
+    # Install vim-plug for Neovim
+    - name: Check if vim-plug is installed
+      stat:
+        path: "{{ user_home }}/.local/share/nvim/site/autoload/plug.vim"
+      register: vimplug_check
+      become: false
+
+    - name: Install vim-plug
+      shell: |
+        curl -fLo "${XDG_DATA_HOME:-$HOME/.local/share}"/nvim/site/autoload/plug.vim --create-dirs \
+        https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
+      become: false
+      when: not vimplug_check.stat.exists
+
+    # Install TPM (Tmux Plugin Manager)
+    - name: Check if TPM is installed
+      stat:
+        path: "{{ user_home }}/.tmux/plugins/tpm"
+      register: tpm_check
+      become: false
+
+    - name: Install TPM
+      git:
+        repo: "https://github.com/tmux-plugins/tpm"
+        dest: "{{ user_home }}/.tmux/plugins/tpm"
+      become: false
+      when: not tpm_check.stat.exists
+
+    # Create necessary directories
+    - name: Create .config directory
+      file:
+        path: "{{ user_home }}/.config"
+        state: directory
+        mode: '0755'
+        owner: "{{ ansible_user_id }}"
+      become: false
+
+    - name: Create .local/bin directory
+      file:
+        path: "{{ user_home }}/.local/bin"
+        state: directory
+        mode: '0755'
+        owner: "{{ ansible_user_id }}"
+      become: false
+
+    # Stow dotfiles
+    - name: Stow nvim configuration
+      shell: stow -d "{{ dotfiles_dir }}" -t "{{ user_home }}" nvim
+      become: false
+      args:
+        chdir: "{{ dotfiles_dir }}"
+
+    - name: Stow tmux configuration
+      shell: stow -d "{{ dotfiles_dir }}" -t "{{ user_home }}" tmux
+      become: false
+      args:
+        chdir: "{{ dotfiles_dir }}"
+
+    - name: Stow scripts
+      shell: stow -d "{{ dotfiles_dir }}" -t "{{ user_home }}" scripts
+      become: false
+      args:
+        chdir: "{{ dotfiles_dir }}"
+
+    # Make tmux-sessionizer executable
+    - name: Make tmux-sessionizer executable
+      file:
+        path: "{{ user_home }}/.local/bin/tmux-sessionizer"
+        mode: '0755'
+      become: false
+
+    # Configure bashrc
+    - name: Check if PATH export exists in bashrc
+      lineinfile:
+        path: "{{ user_home }}/.bashrc"
+        regexp: '^export PATH="\$HOME/\.local/bin:\$PATH"'
+        state: absent
+      check_mode: yes
+      register: path_check
+      become: false
+      changed_when: false
+
+    - name: Add PATH export to bashrc
+      lineinfile:
+        path: "{{ user_home }}/.bashrc"
+        line: 'export PATH="$HOME/.local/bin:$PATH"'
+        insertafter: EOF
+        create: yes
+      become: false
+      when: path_check.found == 0
+
+    - name: Check if tmux-sessionizer keybinding exists in bashrc
+      lineinfile:
+        path: "{{ user_home }}/.bashrc"
+        regexp: '^bind -x .*tmux-sessionizer'
+        state: absent
+      check_mode: yes
+      register: bind_check
+      become: false
+      changed_when: false
+
+    - name: Add tmux-sessionizer keybinding to bashrc
+      lineinfile:
+        path: "{{ user_home }}/.bashrc"
+        line: 'bind -x '\''"\\C-f": tmux-sessionizer'\'''
+        insertafter: EOF
+        create: yes
+      become: false
+      when: bind_check.found == 0
+
+    # Post-installation messages
+    - name: Display completion message
+      debug:
+        msg:
+          - "=========================================="
+          - "Dotfiles setup completed successfully!"
+          - "=========================================="
+          - ""
+          - "Next steps:"
+          - "1. Source your bashrc: source ~/.bashrc"
+          - "2. Open Neovim and run :PlugInstall"
+          - "3. Start tmux and press Ctrl+b then I to install plugins"
+          - "4. Press Ctrl+f to test tmux-sessionizer"
+          - ""
+          - "Enjoy your configured environment!"
+      become: false

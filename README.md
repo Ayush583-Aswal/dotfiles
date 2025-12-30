@@ -7,21 +7,39 @@ My personal configuration files for setting up a new development environment.
 - **nvim**: Neovim configuration with vim-plug and fzf integration
 - **tmux**: Tmux configuration with custom theme and keybindings
 - **scripts**: Custom utility scripts including tmux-sessionizer
-- **bash**: Bash configuration
+- **bash**: Ansible automation scripts for cross-platform setup
 
-## Prerequisites
+## Quick Setup (Recommended)
 
-Before setting up, ensure you have the following installed:
+### Automated Setup with Ansible
+
+For a fully automated setup on a fresh system:
 
 ```bash
-# Update package list
-sudo apt update
+# Clone the repository
+git clone https://github.com/Ayush583-Aswal/dotfiles.git ~/.dotfiles
 
-# Install required packages
-sudo apt install -y git neovim tmux fzf stow xclip curl
+# Run the automated setup script
+cd ~/.dotfiles/bash
+chmod +x setup.sh
+./setup.sh
+
+# Apply changes
+source ~/.bashrc
 ```
 
-## Setup Instructions
+This will automatically:
+- Detect your OS (Ubuntu, RedHat, Arch, macOS)
+- Install Ansible if needed
+- Install all required packages (gcc, python3, java, npm, htop, fzf, etc.)
+- Configure Neovim, Tmux, and scripts
+- Set up keybindings and PATH
+
+For more details, see [bash/README.md](bash/README.md)
+
+## Manual Setup Instructions
+
+If you prefer manual installation or want to understand each step:
 
 ### 1. Clone the Repository
 
@@ -31,20 +49,37 @@ git clone https://github.com/Ayush583-Aswal/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 ```
 
-### 2. Install Neovim Plugin Manager (vim-plug)
+### 2. Install Prerequisites
+
+```bash
+# Ubuntu/Debian
+sudo apt update
+sudo apt install -y git neovim tmux fzf stow xclip curl gcc python3 python3-pip default-jdk nodejs npm htop
+
+# RedHat/Fedora
+sudo dnf install -y git neovim tmux fzf stow xclip curl gcc python3 python3-pip java-latest-openjdk nodejs npm htop
+
+# Arch Linux
+sudo pacman -Sy git neovim tmux fzf stow xclip curl gcc python python-pip jdk-openjdk nodejs npm htop
+
+# macOS
+brew install git neovim tmux fzf stow curl gcc python3 openjdk node htop
+```
+
+### 3. Install Neovim Plugin Manager (vim-plug)
 
 ```bash
 sh -c 'curl -fLo "${XDG_DATA_HOME:-$HOME/.local/share}"/nvim/site/autoload/plug.vim --create-dirs \
        https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
 ```
 
-### 3. Install Tmux Plugin Manager (TPM)
+### 4. Install Tmux Plugin Manager (TPM)
 
 ```bash
 git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 ```
 
-### 4. Create Symbolic Links Using GNU Stow
+### 5. Create Symbolic Links Using GNU Stow
 
 From the `~/.dotfiles` directory, create symlinks for each configuration:
 
@@ -74,7 +109,7 @@ ln -sf ~/.dotfiles/scripts/.local/bin/tmux-sessionizer ~/.local/bin/tmux-session
 chmod +x ~/.local/bin/tmux-sessionizer
 ```
 
-### 5. Configure Bashrc
+### 6. Configure Bashrc
 
 Add the following lines to your `~/.bashrc`:
 
@@ -103,7 +138,7 @@ Then source the bashrc:
 source ~/.bashrc
 ```
 
-### 6. Install Neovim Plugins
+### 7. Install Neovim Plugins
 
 Open Neovim and install plugins:
 
@@ -121,7 +156,7 @@ Then quit and reopen Neovim:
 :q
 ```
 
-### 7. Install Tmux Plugins
+### 8. Install Tmux Plugins
 
 Start tmux:
 ```bash
